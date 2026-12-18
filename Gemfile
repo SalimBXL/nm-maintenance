@@ -74,6 +74,6 @@ gem 'roo', '~> 4.0'
 
 gem 'rails-i18n', '~> 8.1'
 
-gem 'rubocop', '~> 1.92'
+gem 'rubocop', '~> 1.93'
 
 gem 'rubocop-rails', '~> 2.38'

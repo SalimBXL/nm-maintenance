@@ -6,6 +6,7 @@ module Api
     class BaseController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
       include Pundit::Authorization
+      include Pagination
 
       DEFAULT_PER_PAGE = 25
       MAX_PER_PAGE = 100
@@ -60,14 +61,8 @@ module Api
 
       # Pagination : ?page=1&per_page=25 (100 au maximum).
       def paginate(scope)
-        per_page = params[:per_page].to_i.clamp(1, MAX_PER_PAGE)
-        per_page = DEFAULT_PER_PAGE if params[:per_page].blank?
-        total = scope.count
-        total_pages = [(total / per_page.to_f).ceil, 1].max
-        page = params[:page].to_i.clamp(1, total_pages)
-
-        records = scope.limit(per_page).offset((page - 1) * per_page)
-        [records, { page: page, per_page: per_page, total: total, total_pages: total_pages }]
+        per_page = params[:per_page].present? ? params[:per_page].to_i.clamp(1, MAX_PER_PAGE) : DEFAULT_PER_PAGE
+        super(scope, per_page: per_page)
       end
 
       def render_collection(records, meta, &)

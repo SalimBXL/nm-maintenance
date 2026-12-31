@@ -1,0 +1,12 @@
+<% page, total_pages = pagination.values_at(:page, :total_pages) %>
+<% if total_pages > 1 %>
+  <nav class="pagination">
+    <% if page > 1 %>
+      <%= link_to "← Précédent", "#{request.path}?#{request.query_parameters.merge(page: page - 1).to_query}" %>
+    <% end %>
+    <span>Page <%= page %> sur <%= total_pages %></span>
+    <% if page < total_pages %>
+      <%= link_to "Suivant →", "#{request.path}?#{request.query_parameters.merge(page: page + 1).to_query}" %>
+    <% end %>
+  </nav>
+<% end %>

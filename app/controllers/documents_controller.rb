@@ -1,5 +1,5 @@
 class DocumentsController < ApplicationController
-  PER_PAGE = 50
+  include Pagination
 
   before_action :set_document, only: %i[show edit update download new_version create_version archive unarchive]
   after_action :verify_authorized
@@ -9,13 +9,9 @@ class DocumentsController < ApplicationController
     authorize Document
     scope = filtered(policy_scope(Document))
 
-    @total = scope.count
-    @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
-    @page = params[:page].to_i.clamp(1, @pages)
-    @documents = scope
-                 .includes(:uploaded_by, :equipment, equipment_model: :manufacturer)
+    scope = scope.includes(:uploaded_by, :equipment, equipment_model: :manufacturer)
                  .order(:document_type, :title, :version_number)
-                 .limit(PER_PAGE).offset((@page - 1) * PER_PAGE)
+    @documents, @pagination = paginate(scope)
   end
 
   def show

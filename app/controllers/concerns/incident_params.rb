@@ -10,7 +10,7 @@ module IncidentParams
 
   # Champs modifiables pendant un changement de statut, selon le rôle.
   def transition_attributes
-    permitted = if Current.user.admin? || Current.user.technical_manager?
+    permitted = if Current.user.manager?
                   %i[severity nature assigned_to_id mandatory_declaration root_cause corrective_action]
                 else
                   %i[corrective_action]

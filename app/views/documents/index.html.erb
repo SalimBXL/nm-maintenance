@@ -34,7 +34,7 @@
   <%= link_to "Réinitialiser", documents_path %>
 <% end %>
 
-<p class="count"><%= @total %> document<%= "s" if @total > 1 %></p>
+<p class="count"><%= @pagination[:total] %> document<%= "s" if @pagination[:total] > 1 %></p>
 
 <% if @documents.any? %>
   <div class="table-wrap">
@@ -70,17 +70,7 @@
     </table>
   </div>
 
-  <% if @pages > 1 %>
-    <nav class="pagination">
-      <% if @page > 1 %>
-        <%= link_to "← Précédent", documents_path(request.query_parameters.merge(page: @page - 1)) %>
-      <% end %>
-      <span>Page <%= @page %> sur <%= @pages %></span>
-      <% if @page < @pages %>
-        <%= link_to "Suivant →", documents_path(request.query_parameters.merge(page: @page + 1)) %>
-      <% end %>
-    </nav>
-  <% end %>
+  <%= render 'shared/pagination', pagination: @pagination %>
 <% else %>
   <p class="empty">Aucun document ne correspond à ces critères.</p>
 <% end %>

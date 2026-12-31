@@ -136,7 +136,7 @@ class Event < ApplicationRecord
   def performer_can_work
     return if performed_by.nil? || !performed_by_id_changed?
 
-    return if performed_by.active? && !performed_by.reporter?
+    return if performed_by.assignable?
 
     errors.add(:performed_by, 'doit être un utilisateur actif (technicien, responsable technique ou administrateur)')
   end

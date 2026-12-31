@@ -41,9 +41,5 @@ class EventPolicy < ApplicationPolicy
     targets & %w[in_progress completed]
   end
 
-  class Scope < ApplicationPolicy::Scope
-    def resolve
-      user.present? && user.active? ? scope.all : scope.none
-    end
-  end
+  Scope = ApplicationPolicy::ReadableScope
 end

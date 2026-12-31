@@ -41,9 +41,5 @@ class IncidentPolicy < ApplicationPolicy
     targets & %w[in_progress resolved]
   end
 
-  class Scope < ApplicationPolicy::Scope
-    def resolve
-      user.present? && user.active? ? scope.all : scope.none
-    end
-  end
+  Scope = ApplicationPolicy::ReadableScope
 end

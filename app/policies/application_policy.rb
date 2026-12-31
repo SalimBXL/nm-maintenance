@@ -34,6 +34,14 @@ class ApplicationPolicy
     attr_reader :user, :scope
   end
 
+  # Portée des listes lisibles en entier par tout utilisateur actif. Chaque
+  # politique concernée la choisit explicitement.
+  class ReadableScope < Scope
+    def resolve
+      user.present? && user.active? ? scope.all : scope.none
+    end
+  end
+
   private
 
   # Un utilisateur non actif (date de fin de validité dépassée) n'a aucun droit.
@@ -47,6 +55,6 @@ class ApplicationPolicy
 
   # Administrateur ou responsable technique : gèrent le parc.
   def fleet_manager?
-    signed_in? && (user.admin? || user.technical_manager?)
+    signed_in? && user.manager?
   end
 end

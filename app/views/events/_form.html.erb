@@ -1,4 +1,4 @@
-<% manager = Current.user.admin? || Current.user.technical_manager? %>
+<% manager = Current.user.manager? %>
 
 <%= form_with model: @event, class: "form" do |f| %>
   <% if @event.errors.any? %>

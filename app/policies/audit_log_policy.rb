@@ -7,7 +7,7 @@ class AuditLogPolicy < ApplicationPolicy
 
   class Scope < ApplicationPolicy::Scope
     def resolve
-      user.present? && user.active? && (user.admin? || user.technical_manager?) ? scope.all : scope.none
+      user.present? && user.active? && user.manager? ? scope.all : scope.none
     end
   end
 end

@@ -26,8 +26,20 @@ class User < ApplicationRecord
   scope :active, -> { where('users.valid_until IS NULL OR users.valid_until >= ?', Time.zone.today) }
   scope :inactive, -> { where(users: { valid_until: ...Time.zone.today }) }
 
+  # Personnes à qui l'on peut confier un incident ou une intervention.
+  scope :assignable, -> { active.where.not(role: 'reporter') }
+
   def active?
     valid_until.nil? || valid_until >= Time.zone.today
+  end
+
+  def assignable?
+    active? && !reporter?
+  end
+
+  # Administrateur ou responsable technique : gèrent le parc et le suivi.
+  def manager?
+    admin? || technical_manager?
   end
 
   # Un utilisateur non actif ne peut plus se connecter.

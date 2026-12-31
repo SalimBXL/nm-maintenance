@@ -114,7 +114,7 @@ class DashboardSummary
   private
 
   def manager?
-    @user.admin? || @user.technical_manager?
+    @user.manager?
   end
 
   def current_documents

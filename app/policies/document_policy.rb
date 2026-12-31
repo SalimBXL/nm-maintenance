@@ -17,9 +17,5 @@ class DocumentPolicy < ApplicationPolicy
 
   def create_version? = new_version?
 
-  class Scope < ApplicationPolicy::Scope
-    def resolve
-      user.present? && user.active? ? scope.all : scope.none
-    end
-  end
+  Scope = ApplicationPolicy::ReadableScope
 end

@@ -5,7 +5,7 @@ module EventParams
   private
 
   def manager?
-    Current.user.admin? || Current.user.technical_manager?
+    Current.user.manager?
   end
 
   def technician?

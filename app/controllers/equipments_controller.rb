@@ -1,5 +1,5 @@
 class EquipmentsController < ApplicationController
-  PER_PAGE = 50
+  include Pagination
 
   before_action :set_equipment, only: %i[show edit update archive unarchive]
   after_action :verify_authorized
@@ -9,13 +9,9 @@ class EquipmentsController < ApplicationController
     authorize Equipment
     scope = policy_scope(Equipment).filter_by(params)
 
-    @total = scope.count
-    @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
-    @page = params[:page].to_i.clamp(1, @pages)
-    @equipments = scope
-                  .includes(equipment_model: %i[manufacturer category], location: :department)
-                  .order(:code)
-                  .limit(PER_PAGE).offset((@page - 1) * PER_PAGE)
+    scope = scope.includes(equipment_model: %i[manufacturer category], location: :department)
+                 .order(:code)
+    @equipments, @pagination = paginate(scope)
 
     @departments = Department.kept.order(:name)
     @categories = EquipmentCategory.kept.order(:name)

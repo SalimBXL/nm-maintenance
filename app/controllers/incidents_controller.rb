@@ -1,7 +1,7 @@
 class IncidentsController < ApplicationController
+  include Pagination
   include IncidentParams
 
-  PER_PAGE = 50
   OPEN_FIRST = Arel.sql("CASE incidents.status WHEN 'closed' THEN 1 ELSE 0 END")
   SEVERITY_ORDER = Arel.sql("CASE incidents.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END")
 
@@ -13,13 +13,9 @@ class IncidentsController < ApplicationController
     authorize Incident
     scope = policy_scope(Incident).filter_by(params, user: Current.user)
 
-    @total = scope.count
-    @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
-    @page = params[:page].to_i.clamp(1, @pages)
-    @incidents = scope
-                 .includes({ equipment: { location: :department } }, :assigned_to)
+    scope = scope.includes({ equipment: { location: :department } }, :assigned_to)
                  .order(OPEN_FIRST, SEVERITY_ORDER, detected_at: :desc)
-                 .limit(PER_PAGE).offset((@page - 1) * PER_PAGE)
+    @incidents, @pagination = paginate(scope)
 
     @departments = Department.kept.order(:name)
   end
@@ -100,13 +96,13 @@ class IncidentsController < ApplicationController
   # Équipements sur lesquels l'utilisateur peut déclarer un incident.
   def declarable_equipments
     scope = Equipment.kept.includes(:equipment_model, location: :department).order(:code)
-    return scope if Current.user.admin? || Current.user.technical_manager?
+    return scope if Current.user.manager?
 
     scope.where(location_id: Location.where(department_id: Current.user.department_memberships.select(:department_id)))
   end
 
   def assignable_users
-    User.active.where(role: %w[technician technical_manager admin]).order(:name)
+    User.assignable.order(:name)
   end
 
   # Qualification et suivi : réservés aux administrateurs et responsables techniques.

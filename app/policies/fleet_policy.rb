@@ -7,9 +7,5 @@ class FleetPolicy < ApplicationPolicy
   def create? = fleet_manager?
   def update? = fleet_manager?
 
-  class Scope < ApplicationPolicy::Scope
-    def resolve
-      user.present? && user.active? ? scope.all : scope.none
-    end
-  end
+  Scope = ApplicationPolicy::ReadableScope
 end

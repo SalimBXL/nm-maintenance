@@ -110,7 +110,7 @@ class Incident < ApplicationRecord
   def assignee_can_work
     return if assigned_to.nil? || !assigned_to_id_changed?
 
-    return if assigned_to.active? && !assigned_to.reporter?
+    return if assigned_to.assignable?
 
     errors.add(:assigned_to, 'doit être un utilisateur actif (technicien, responsable technique ou administrateur)')
   end

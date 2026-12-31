@@ -1,7 +1,7 @@
 class EventsController < ApplicationController
+  include Pagination
   include EventParams
 
-  PER_PAGE = 50
   STATUS_ORDER = Arel.sql("CASE events.status WHEN 'in_progress' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END")
   NO_DATE_LAST = Arel.sql('events.scheduled_on IS NULL')
 
@@ -13,13 +13,9 @@ class EventsController < ApplicationController
     authorize Event
     scope = policy_scope(Event).filter_by(params, user: Current.user)
 
-    @total = scope.count
-    @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
-    @page = params[:page].to_i.clamp(1, @pages)
-    @events = scope
-              .includes({ equipment: { location: :department } }, :performed_by)
-              .order(STATUS_ORDER, NO_DATE_LAST, :scheduled_on, id: :desc)
-              .limit(PER_PAGE).offset((@page - 1) * PER_PAGE)
+    scope = scope.includes({ equipment: { location: :department } }, :performed_by)
+                 .order(STATUS_ORDER, NO_DATE_LAST, :scheduled_on, id: :desc)
+    @events, @pagination = paginate(scope)
 
     @departments = Department.kept.order(:name)
   end
@@ -94,7 +90,7 @@ class EventsController < ApplicationController
   end
 
   def load_form_data
-    @assignees = User.active.where(role: %w[technician technical_manager admin]).order(:name)
+    @assignees = User.assignable.order(:name)
     @equipments = Equipment.kept.includes(:equipment_model, location: :department).order(:code) if manager?
     return unless manager? && @event.equipment_id
 

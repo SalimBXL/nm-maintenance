@@ -92,8 +92,7 @@ class Event < ApplicationRecord
       return false
     end
 
-    success = false
-    transaction do
+    success = transaction do
       assign_attributes(attributes)
       self.status = to
 
@@ -108,11 +107,11 @@ class Event < ApplicationRecord
       raise ActiveRecord::Rollback unless save
 
       equipment.sync_status_with_events!
-      success = true
+      true
     end
 
     self.status = from unless success
-    success
+    success || false
   end
 
   private

@@ -20,6 +20,12 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_url
   end
 
+  test "la page d'accueil redirige vers la connexion sans session" do
+    get root_url
+
+    assert_redirected_to new_session_url
+  end
+
   test "la page d'accueil est le tableau de bord" do
     sign_in_as @reporter
 

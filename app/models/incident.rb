@@ -36,6 +36,31 @@ class Incident < ApplicationRecord
 
   scope :unclosed, -> { where.not(status: 'closed') }
 
+  # Filtres des listes, communs à l'interface web et à l'API.
+  # status : vide = non clôturés ; « all » = tous.
+  def self.filter_by(params, user:)
+    status = params[:status].to_s
+    scope = all
+    scope = scope.unclosed if status.blank?
+    scope = scope.where(status: status) if statuses.key?(status)
+    scope = scope.where(severity: params[:severity]) if severities.key?(params[:severity])
+    scope = scope.where(equipment_id: params[:equipment_id]) if params[:equipment_id].present?
+    scope = scope.where(equipment_id: Equipment.in_department(params[:department_id])) if params[:department_id].present?
+    scope = scope.where(assigned_to_id: user.id).or(scope.where(reported_by_id: user.id)) if params[:mine] == '1'
+    scope
+  end
+
+  # La déclaration et son premier enregistrement dans l'historique forment un
+  # tout. Retourne true, ou nil si l'incident est invalide.
+  def declare(by:)
+    transaction do
+      raise ActiveRecord::Rollback unless save
+
+      status_changes.create!(to_status: 'declared', user: by, comment: 'Déclaration')
+      true
+    end
+  end
+
   def next_statuses
     TRANSITIONS.fetch(status, [])
   end

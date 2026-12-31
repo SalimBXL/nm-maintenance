@@ -35,6 +35,21 @@ class Event < ApplicationRecord
 
   scope :open_ones, -> { where(status: %w[planned in_progress]) }
 
+  # Filtres des listes, communs à l'interface web et à l'API.
+  # status : vide = planifiées ou en cours ; « all » = toutes.
+  def self.filter_by(params, user:)
+    status = params[:status].to_s
+    scope = all
+    scope = scope.open_ones if status.blank?
+    scope = scope.where(status: status) if statuses.key?(status)
+    scope = scope.where(event_type: params[:event_type]) if event_types.key?(params[:event_type])
+    scope = scope.where(equipment_id: params[:equipment_id]) if params[:equipment_id].present?
+    scope = scope.where(incident_id: params[:incident_id]) if params[:incident_id].present?
+    scope = scope.where(equipment_id: Equipment.in_department(params[:department_id])) if params[:department_id].present?
+    scope = scope.where(performed_by_id: user.id) if params[:mine] == '1'
+    scope
+  end
+
   def next_statuses
     TRANSITIONS.fetch(status, [])
   end

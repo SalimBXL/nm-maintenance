@@ -7,7 +7,7 @@ class EquipmentsController < ApplicationController
 
   def index
     authorize Equipment
-    scope = filtered(policy_scope(Equipment))
+    scope = policy_scope(Equipment).filter_by(params)
 
     @total = scope.count
     @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
@@ -93,28 +93,5 @@ class EquipmentsController < ApplicationController
       [model.manufacturer.name, model.name]
     end
     @locations = Location.kept.includes(:department).sort_by { |location| [location.department.name, location.name] }
-  end
-
-  def filtered(scope)
-    scope = scope.kept unless params[:archived] == '1'
-    scope = scope.where(status: params[:status]) if Equipment.statuses.key?(params[:status])
-    scope = scope.where(location_id: Location.where(department_id: params[:department_id])) if params[:department_id].present?
-    scope = scope.where(location_id: params[:location_id]) if params[:location_id].present?
-    if params[:category_id].present?
-      scope = scope.where(equipment_model_id: EquipmentModel.where(category_id: params[:category_id]))
-    end
-    scope = search(scope, params[:q]) if params[:q].present?
-    scope
-  end
-
-  # Recherche sur le code, le numéro de série, le modèle et le fabricant.
-  def search(scope, term)
-    pattern = "%#{Equipment.sanitize_sql_like(term.to_s.strip)}%"
-    by_model = EquipmentModel.joins(:manufacturer)
-                             .where('equipment_models.name LIKE :p OR manufacturers.name LIKE :p', p: pattern)
-                             .select(:id)
-
-    scope.where('equipments.code LIKE :p OR equipments.serial_number LIKE :p', p: pattern)
-         .or(scope.where(equipment_model_id: by_model))
   end
 end

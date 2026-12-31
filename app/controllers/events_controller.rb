@@ -1,4 +1,6 @@
 class EventsController < ApplicationController
+  include EventParams
+
   PER_PAGE = 50
   STATUS_ORDER = Arel.sql("CASE events.status WHEN 'in_progress' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END")
   NO_DATE_LAST = Arel.sql('events.scheduled_on IS NULL')
@@ -9,7 +11,7 @@ class EventsController < ApplicationController
 
   def index
     authorize Event
-    scope = filtered(policy_scope(Event))
+    scope = policy_scope(Event).filter_by(params, user: Current.user)
 
     @total = scope.count
     @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
@@ -91,43 +93,12 @@ class EventsController < ApplicationController
     @event = Event.includes(equipment: { location: :department }).find(params.expect(:id))
   end
 
-  def manager?
-    Current.user.admin? || Current.user.technical_manager?
-  end
-
-  def technician?
-    !manager? && Current.user.technician?
-  end
-
   def load_form_data
     @assignees = User.active.where(role: %w[technician technical_manager admin]).order(:name)
     @equipments = Equipment.kept.includes(:equipment_model, location: :department).order(:code) if manager?
     return unless manager? && @event.equipment_id
 
     @incidents = Incident.unclosed.where(equipment_id: @event.equipment_id).order(:id)
-  end
-
-  def filtered(scope)
-    status = params[:status].to_s
-    scope = scope.open_ones if status.blank?
-    scope = scope.where(status: status) if Event.statuses.key?(status)
-    scope = scope.where(event_type: params[:event_type]) if Event.event_types.key?(params[:event_type])
-    scope = scope.where(equipment_id: params[:equipment_id]) if params[:equipment_id].present?
-    scope = scope.where(incident_id: params[:incident_id]) if params[:incident_id].present?
-    if params[:department_id].present?
-      scope = scope.where(equipment_id: Equipment.where(location_id: Location.where(department_id: params[:department_id])))
-    end
-    scope = scope.where(performed_by_id: Current.user.id) if params[:mine] == '1'
-    scope
-  end
-
-  def create_params
-    permitted = if manager?
-                  %i[equipment_id incident_id event_type title scheduled_on performed_by_id contractor]
-                else
-                  %i[incident_id event_type title scheduled_on contractor]
-                end
-    params.expect(event: [*permitted])
   end
 
   def update_params
@@ -138,10 +109,5 @@ class EventsController < ApplicationController
                   %i[title scheduled_on started_at ended_at contractor report downtime_minutes cost_euros]
                 end
     params.expect(event: [*permitted])
-  end
-
-  # Champs saisissables lors d'un changement de statut (début, fin, rapport…).
-  def transition_attributes
-    params.fetch(:event, {}).permit(:started_at, :ended_at, :report, :downtime_minutes, :cost_euros, :contractor)
   end
 end

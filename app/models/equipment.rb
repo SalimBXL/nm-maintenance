@@ -37,6 +37,33 @@ class Equipment < ApplicationRecord
   validates :serial_number, uniqueness: { scope: :equipment_model_id }, allow_nil: true
   validates :decommissioned_on, presence: true, if: :decommissioned?
 
+  scope :in_department, ->(id) { where(location_id: Location.where(department_id: id)) }
+
+  # Recherche sur le code, le numéro de série, le modèle et le fabricant.
+  scope :matching, lambda { |term|
+    pattern = "%#{sanitize_sql_like(term.to_s.strip)}%"
+    by_model = EquipmentModel.joins(:manufacturer)
+                             .where('equipment_models.name LIKE :p OR manufacturers.name LIKE :p', p: pattern)
+                             .select(:id)
+
+    where('equipments.code LIKE :p OR equipments.serial_number LIKE :p', p: pattern)
+      .or(where(equipment_model_id: by_model))
+  }
+
+  # Filtres des listes, communs à l'interface web et à l'API.
+  def self.filter_by(params)
+    scope = all
+    scope = scope.kept unless params[:archived] == '1'
+    scope = scope.where(status: params[:status]) if statuses.key?(params[:status])
+    scope = scope.in_department(params[:department_id]) if params[:department_id].present?
+    scope = scope.where(location_id: params[:location_id]) if params[:location_id].present?
+    if params[:category_id].present?
+      scope = scope.where(equipment_model_id: EquipmentModel.where(category_id: params[:category_id]))
+    end
+    scope = scope.matching(params[:q]) if params[:q].present?
+    scope
+  end
+
   # Attribué dans la transaction de la sauvegarde : si l'insertion échoue,
   # le compteur est annulé et aucun numéro n'est perdu.
   before_create :assign_code

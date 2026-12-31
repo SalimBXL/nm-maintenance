@@ -1,4 +1,6 @@
 class IncidentsController < ApplicationController
+  include IncidentParams
+
   PER_PAGE = 50
   OPEN_FIRST = Arel.sql("CASE incidents.status WHEN 'closed' THEN 1 ELSE 0 END")
   SEVERITY_ORDER = Arel.sql("CASE incidents.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END")
@@ -9,7 +11,7 @@ class IncidentsController < ApplicationController
 
   def index
     authorize Incident
-    scope = filtered(policy_scope(Incident))
+    scope = policy_scope(Incident).filter_by(params, user: Current.user)
 
     @total = scope.count
     @pages = [(@total / PER_PAGE.to_f).ceil, 1].max
@@ -43,7 +45,7 @@ class IncidentsController < ApplicationController
     @incident.reported_by = Current.user
     authorize @incident
 
-    if save_declaration(@incident)
+    if @incident.declare(by: Current.user)
       redirect_to @incident, notice: "L'incident a été déclaré."
     else
       load_declaration_data
@@ -107,48 +109,9 @@ class IncidentsController < ApplicationController
     User.active.where(role: %w[technician technical_manager admin]).order(:name)
   end
 
-  # La déclaration et son premier enregistrement dans l'historique forment un tout.
-  def save_declaration(incident)
-    IncidentStatusChange.transaction do
-      raise ActiveRecord::Rollback unless incident.save
-
-      incident.status_changes.create!(to_status: 'declared', user: Current.user, comment: 'Déclaration')
-      true
-    end
-  end
-
-  def filtered(scope)
-    status = params[:status].to_s
-    scope = scope.unclosed if status.blank?
-    scope = scope.where(status: status) if Incident.statuses.key?(status)
-    scope = scope.where(severity: params[:severity]) if Incident.severities.key?(params[:severity])
-    scope = scope.where(equipment_id: params[:equipment_id]) if params[:equipment_id].present?
-    if params[:department_id].present?
-      scope = scope.where(equipment_id: Equipment.where(location_id: Location.where(department_id: params[:department_id])))
-    end
-    if params[:mine] == '1'
-      scope = scope.where('incidents.assigned_to_id = :id OR incidents.reported_by_id = :id', id: Current.user.id)
-    end
-    scope
-  end
-
-  def declaration_params
-    params.expect(incident: %i[equipment_id description severity nature detected_at])
-  end
-
   # Qualification et suivi : réservés aux administrateurs et responsables techniques.
   def qualification_params
     params.expect(incident: %i[description severity nature assigned_to_id
                                mandatory_declaration root_cause corrective_action])
-  end
-
-  # Champs modifiables pendant un changement de statut, selon le rôle.
-  def transition_attributes
-    permitted = if Current.user.admin? || Current.user.technical_manager?
-                  %i[severity nature assigned_to_id mandatory_declaration root_cause corrective_action]
-                else
-                  %i[corrective_action]
-                end
-    params.fetch(:incident, {}).permit(*permitted)
   end
 end
